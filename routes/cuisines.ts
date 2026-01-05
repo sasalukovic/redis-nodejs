@@ -1,0 +1,36 @@
+import express from "express";
+import { initializeRedisClient } from "../utils/client.js";
+import {
+  cuisineKeyByName,
+  cuisinesKey,
+  restaurantKeyById,
+} from "../utils/keys.js";
+import { successResponse } from "../utils/responses.js";
+
+const router = express.Router();
+
+router.get("/cuisines", async (req, res, next) => {
+  try {
+    const client = await initializeRedisClient();
+    const cuisines = await client.sMembers(cuisinesKey);
+    return successResponse(res, cuisines);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/:cuisine", async (req, res, next) => {
+  const { cuisine } = req.params;
+  try {
+    const client = await initializeRedisClient();
+    const restaurantsIds = await client.sMembers(cuisineKeyByName(cuisine));
+    const restaurants = await Promise.all(
+      restaurantsIds.map((id) => client.hGetAll(restaurantKeyById(id)))
+    );
+    return successResponse(res, restaurants);
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default router;
